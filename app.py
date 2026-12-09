@@ -50,34 +50,41 @@ def ask_groq(question):
     else:
         return f"Error: {res.status_code} - {res.text}"
 
-# --- SIDEBAR - ONLY 1st YEAR & 2nd YEAR ---
+# --- SIDEBAR - NAME + ROLL NO + CLASS ---
 st.sidebar.title("Student Profile")
 name = st.sidebar.text_input("Your Name", value="", placeholder="Type your name here")
+roll_no = st.sidebar.text_input("Roll No", value="", placeholder="e.g. 101, 202")
 student_class = st.sidebar.selectbox("Class", ["1st Year", "2nd Year"])
-if name:
-    st.sidebar.success(f"Hello, {name} 👋 | Class: {student_class}")
+
+if name and roll_no:
+    st.sidebar.success(f"Hello, {name} 👋\nRoll No: {roll_no} | Class: {student_class}")
+elif name:
+    st.sidebar.warning("Please type your Roll No also")
 else:
-    st.sidebar.warning("Please type your name first")
+    st.sidebar.warning("Please type your Name and Roll No")
 
 menu = st.sidebar.radio("Go To", ["Dashboard", "Attendance", "Notes", "Expenses", "AI Helper (Groq)"])
 
-if not name:
-    st.info("👆 Please type your name in the left sidebar first, then your own data will show.")
+if not name or not roll_no:
+    st.info("👆 Please type your Name and Roll No in the left sidebar first, then your own data will show.")
     st.stop()
 
 def my_data(df):
     if len(df) == 0:
         return df
-    if "Class" not in df.columns:
-        df["Class"] = ""
-    return df[(df["Name"] == name) & (df["Class"] == student_class)]
+    for c in ["Class", "Roll No"]:
+        if c not in df.columns:
+            df[c] = ""
+    # Convert Roll No to string for safe compare
+    df["Roll No"] = df["Roll No"].astype(str)
+    return df[(df["Name"] == name) & (df["Class"] == student_class) & (df["Roll No"] == str(roll_no))]
 
 # --- DASHBOARD ---
 if menu == "Dashboard":
-    st.header(f"📊 Dashboard - {name} | {student_class}")
-    att_df = my_data(load_csv("attendance.csv", ["Name", "Class", "Date", "Subject", "Status"]))
-    exp_df = my_data(load_csv("expenses.csv", ["Name", "Class", "Date", "Item", "Amount"]))
-    notes_df = my_data(load_csv("notes.csv", ["Name", "Class", "Title", "Note"]))
+    st.header(f"📊 Dashboard - {name} | Roll: {roll_no} | {student_class}")
+    att_df = my_data(load_csv("attendance.csv", ["Name", "Roll No", "Class", "Date", "Subject", "Status"]))
+    exp_df = my_data(load_csv("expenses.csv", ["Name", "Roll No", "Class", "Date", "Item", "Amount"]))
+    notes_df = my_data(load_csv("notes.csv", ["Name", "Roll No", "Class", "Title", "Note"]))
 
     col1, col2, col3 = st.columns(3)
     col1.metric("Your Classes", len(att_df))
@@ -89,7 +96,7 @@ if menu == "Dashboard":
         st.bar_chart(att_df["Status"].value_counts())
         st.dataframe(att_df, use_container_width=True)
     else:
-        st.info(f"No attendance yet for {name} in {student_class}. Go to Attendance tab.")
+        st.info(f"No attendance yet for {name} (Roll {roll_no}) in {student_class}. Go to Attendance tab.")
 
     if len(exp_df) > 0:
         st.subheader("Your Expenses")
@@ -97,53 +104,53 @@ if menu == "Dashboard":
 
 # --- ATTENDANCE ---
 elif menu == "Attendance":
-    st.header(f"✅ Attendance - {name} | {student_class}")
+    st.header(f"✅ Attendance - {name} | Roll: {roll_no} | {student_class}")
     subject = st.selectbox("Subject", ["English", "Math", "Computer", "Urdu", "Islamiyat", "Physics", "Chemistry", "Biology"])
     status = st.radio("Status", ["Present", "Absent", "Leave"], horizontal=True)
     today = st.date_input("Date", date.today())
     if st.button("Save Attendance"):
-        df = load_csv("attendance.csv", ["Name", "Class", "Date", "Subject", "Status"])
-        new = pd.DataFrame([{"Name": name, "Class": student_class, "Date": today, "Subject": subject, "Status": status}])
+        df = load_csv("attendance.csv", ["Name", "Roll No", "Class", "Date", "Subject", "Status"])
+        new = pd.DataFrame([{"Name": name, "Roll No": roll_no, "Class": student_class, "Date": today, "Subject": subject, "Status": status}])
         df = pd.concat([df, new], ignore_index=True)
         save_csv(df, "attendance.csv")
-        st.success(f"Saved for {name} - {student_class}!")
+        st.success(f"Saved for {name} - Roll {roll_no} - {student_class}!")
         st.balloons()
-    df_mine = my_data(load_csv("attendance.csv", ["Name", "Class", "Date", "Subject", "Status"]))
-    st.subheader(f"Attendance of {name} - {student_class}")
+    df_mine = my_data(load_csv("attendance.csv", ["Name", "Roll No", "Class", "Date", "Subject", "Status"]))
+    st.subheader(f"Attendance of {name} - Roll {roll_no}")
     st.dataframe(df_mine, use_container_width=True)
 
 # --- NOTES ---
 elif menu == "Notes":
-    st.header(f"📝 Notes - {name} | {student_class}")
+    st.header(f"📝 Notes - {name} | Roll: {roll_no} | {student_class}")
     title = st.text_input("Note Title")
     note = st.text_area("Write Note")
     if st.button("Save Note"):
         if title:
-            df = load_csv("notes.csv", ["Name", "Class", "Title", "Note"])
-            new = pd.DataFrame([{"Name": name, "Class": student_class, "Title": title, "Note": note}])
+            df = load_csv("notes.csv", ["Name", "Roll No", "Class", "Title", "Note"])
+            new = pd.DataFrame([{"Name": name, "Roll No": roll_no, "Class": student_class, "Title": title, "Note": note}])
             df = pd.concat([df, new], ignore_index=True)
             save_csv(df, "notes.csv")
-            st.success(f"Note Saved for {name} - {student_class}!")
+            st.success(f"Note Saved for {name} - Roll {roll_no}!")
         else:
             st.warning("Please write a title first")
-    df_mine = my_data(load_csv("notes.csv", ["Name", "Class", "Title", "Note"]))
-    st.subheader(f"Notes of {name} - {student_class}")
+    df_mine = my_data(load_csv("notes.csv", ["Name", "Roll No", "Class", "Title", "Note"]))
+    st.subheader(f"Notes of {name} - Roll {roll_no}")
     st.dataframe(df_mine, use_container_width=True)
 
 # --- EXPENSES ---
 elif menu == "Expenses":
-    st.header(f"💸 Expenses - {name} | {student_class}")
+    st.header(f"💸 Expenses - {name} | Roll: {roll_no} | {student_class}")
     item = st.text_input("Item", placeholder="Chai, Rickshaw, Photocopy")
     amount = st.number_input("Amount Rs", min_value=0, step=10)
     today = st.date_input("Date", date.today())
     if st.button("Add Expense"):
-        df = load_csv("expenses.csv", ["Name", "Class", "Date", "Item", "Amount"])
-        new = pd.DataFrame([{"Name": name, "Class": student_class, "Date": today, "Item": item, "Amount": amount}])
+        df = load_csv("expenses.csv", ["Name", "Roll No", "Class", "Date", "Item", "Amount"])
+        new = pd.DataFrame([{"Name": name, "Roll No": roll_no, "Class": student_class, "Date": today, "Item": item, "Amount": amount}])
         df = pd.concat([df, new], ignore_index=True)
         save_csv(df, "expenses.csv")
-        st.success(f"Expense Added for {name} - {student_class}!")
-    df_mine = my_data(load_csv("expenses.csv", ["Name", "Class", "Date", "Item", "Amount"]))
-    st.subheader(f"Expenses of {name} - {student_class}")
+        st.success(f"Expense Added for {name} - Roll {roll_no}!")
+    df_mine = my_data(load_csv("expenses.csv", ["Name", "Roll No", "Class", "Date", "Item", "Amount"]))
+    st.subheader(f"Expenses of {name} - Roll {roll_no}")
     st.dataframe(df_mine, use_container_width=True)
     if len(df_mine) > 0:
         st.metric("Your Total Spent", f"Rs {df_mine['Amount'].sum()}")
@@ -151,7 +158,7 @@ elif menu == "Expenses":
 # --- AI HELPER ---
 elif menu == "AI Helper (Groq)":
     st.header("🤖 AI Helper - Powered by Groq")
-    st.write(f"Hello {name} ({student_class}), Ask anything about your study!")
+    st.write(f"Hello {name} (Roll {roll_no}, {student_class}), Ask anything about your study!")
 
     col1, col2, col3 = st.columns(3)
     if col1.button("Explain Topic"):
