@@ -36,7 +36,7 @@ def ask_groq(question):
     url = "https://api.groq.com/openai/v1/chat/completions"
     headers = {"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"}
     payload = {
-        "model":"llama-3.1-8b-instant",",
+        "model": "llama-3.1-8b-instant",
         "messages": [
             {"role": "system", "content": "You are a helpful study teacher for Pakistani students. Explain in simple English and easy Urdu. Give short, clear answers."},
             {"role": "user", "content": question}
